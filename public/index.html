@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoSuite Pro — Geodetic Calculator</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="/css/app.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body style="display:flex;flex-direction:column;height:100vh;overflow:hidden">
+
+<!-- HEADER -->
+<div id="header">
+  <div class="brand">
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0f1117" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="2" y1="12" x2="22" y2="12"/>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </svg>
+    </div>
+    <div class="brand-words">
+      <div class="brand-title">GeoSuite Pro</div>
+      <div class="brand-sub">Published by Rugendo Vincent &nbsp;·&nbsp; Professional Geodetic Calculator</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="live-pill">API Live</div>
+    <button class="map-btn-hdr" onclick="toggleMap()" id="mapToggleBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+      Show Map
+    </button>
+  </div>
+</div>
+
+<!-- MODULE TABS -->
+<nav id="mod-nav">
+  <button class="mtab active" onclick="showMod('c2g',this)"><span class="mn">①</span> Cartesian → Geodetic</button>
+  <button class="mtab" onclick="showMod('g2c',this)"><span class="mn">②</span> Geodetic → Cartesian</button>
+  <button class="mtab" onclick="showMod('bd',this)"><span class="mn">③</span> Bearing &amp; Distance</button>
+  <button class="mtab" onclick="showMod('se',this)"><span class="mn">④</span> Spherical Excess</button>
+  <button class="mtab" onclick="showMod('utm',this)"><span class="mn">⑤</span> UTM Joints</button>
+</nav>
+
+<!-- APP BODY -->
+<div id="app-wrap">
+
+  <!-- LEFT: INPUT PANEL -->
+  <div id="left-panel">
+
+    <!-- ══ MODULE 1: Cartesian → Geodetic ══ -->
+    <div id="mod-c2g" class="module" style="display:block">
+      <!-- Ellipsoid -->
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--cyan),#0891b2)"></div><span class="sec-name">Reference Ellipsoid</span></div>
+        <div class="sec-body">
+          <div class="field"><label>Model</label>
+            <select id="c2g-ell" onchange="updateEll('c2g')">
+              <option value="wgs84">WGS 84</option><option value="grs80">GRS 80</option>
+              <option value="clarke1880">Clarke 1880</option><option value="clarke1866">Clarke 1866</option>
+              <option value="bessel1841">Bessel 1841</option><option value="airy1830">Airy 1830</option>
+              <option value="int1924">International 1924</option><option value="krass1940">Krassovsky 1940</option>
+              <option value="everest1830">Everest 1830</option><option value="custom">Custom…</option>
+            </select>
+          </div>
+          <div id="c2g-custom" style="display:none"><div class="g2">
+            <div class="field"><label>a (m)</label><input type="number" id="c2g-ca" placeholder="6378137.0" step="any"></div>
+            <div class="field"><label>1/f</label><input type="number" id="c2g-cf" placeholder="298.2572" step="any"></div>
+          </div></div>
+          <div class="ell-info" id="c2g-einfo"></div>
+        </div>
+      </div>
+      <!-- Input -->
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--amber),var(--amber2))"></div><span class="sec-name">ECEF Cartesian Coordinates — X, Y, Z</span></div>
+        <div class="sec-body">
+          <div class="itabs">
+            <button class="itab active" onclick="setTab('c2g','manual',this)">Manual</button>
+            <button class="itab" onclick="setTab('c2g','file',this)">CSV Import</button>
+            <button class="itab" onclick="setTab('c2g','pts',this)">Batch List <span id="c2g-pbadge"></span></button>
+          </div>
+
+          <div id="c2g-manual">
+            <div class="field"><label>Point ID / Name</label><input type="text" id="c2g-nm" placeholder="PT-001"></div>
+            <div class="g3">
+              <div class="field"><label>X (m)</label><input type="number" id="c2g-X" placeholder="5109427.0" step="any"></div>
+              <div class="field"><label>Y (m)</label><input type="number" id="c2g-Y" placeholder="3878882.0" step="any"></div>
+              <div class="field"><label>Z (m)</label><input type="number" id="c2g-Z" placeholder="-130458.0" step="any"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" onclick="addPt_c2g()">+ Add to List</button>
+              <button class="btn btn-go" style="flex:1.4;margin-top:0" onclick="convertSingle_c2g()">▶ Convert</button>
+            </div>
+            <div class="err-box" id="c2g-err"></div>
+          </div>
+
+          <div id="c2g-file" style="display:none">
+            <div class="csv-fmt">
+              <div class="csv-fmt-hd">Required CSV Format — 4 Columns</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">X</span><span class="col-pill">Y</span><span class="col-pill">Z</span></div>
+                <div>Example: <code>PT-001, 5109427.0, 3878882.0, -130458.0</code></div>
+                <div class="csv-note">⚠ All values in metres. Header row optional.</div>
+              </div>
+            </div>
+            <div class="drop-zone" id="c2g-dz">
+              <input type="file" accept=".csv,.txt" onchange="fileLoad(event,'c2g')">
+              <div class="dz-ico">📂</div>
+              <div class="dz-txt"><strong>Click or drag &amp; drop</strong> a CSV file</div>
+            </div>
+            <div class="file-st" id="c2g-fst"></div>
+            <div class="csv-prev" id="c2g-csvprev">
+              <div class="csv-prev-hd">📊 Preview — detected columns &amp; sample rows</div>
+              <div class="csv-prev-cols" id="c2g-prevcols"></div>
+              <div class="csv-prev-rows" id="c2g-prevrows"></div>
+            </div>
+            <div class="err-box" id="c2g-ferr"></div>
+            <button class="btn btn-go" onclick="fileImport('c2g')">↑ Import &amp; Process</button>
+          </div>
+
+          <div id="c2g-pts" style="display:none">
+            <div class="pt-wrap"><div id="c2g-ptlist"><div class="pt-empty">No points yet.<br>Add manually or import CSV.</div></div></div>
+            <div class="batch-act" id="c2g-ptact">
+              <button class="bact-btn" onclick="batchConvert_c2g()">▶ Convert All</button>
+              <button class="bact-btn" onclick="mapAll('c2g')">🗺 Map All</button>
+              <button class="bact-btn" onclick="exportCSV('c2g')">↓ Export CSV</button>
+              <button class="bact-btn" style="color:var(--red)" onclick="clearAll('c2g')">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MODULE 2: Geodetic → Cartesian ══ -->
+    <div id="mod-g2c" class="module" style="display:none">
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--cyan),#0891b2)"></div><span class="sec-name">Reference Ellipsoid</span></div>
+        <div class="sec-body">
+          <div class="field"><label>Model</label>
+            <select id="g2c-ell" onchange="updateEll('g2c')">
+              <option value="wgs84">WGS 84</option><option value="grs80">GRS 80</option>
+              <option value="clarke1880">Clarke 1880</option><option value="clarke1866">Clarke 1866</option>
+              <option value="bessel1841">Bessel 1841</option><option value="airy1830">Airy 1830</option>
+              <option value="int1924">International 1924</option><option value="krass1940">Krassovsky 1940</option>
+              <option value="everest1830">Everest 1830</option><option value="custom">Custom…</option>
+            </select>
+          </div>
+          <div id="g2c-custom" style="display:none"><div class="g2">
+            <div class="field"><label>a (m)</label><input type="number" id="g2c-ca" step="any"></div>
+            <div class="field"><label>1/f</label><input type="number" id="g2c-cf" step="any"></div>
+          </div></div>
+          <div class="ell-info" id="g2c-einfo"></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--green),var(--green2))"></div><span class="sec-name">Geodetic Coordinates — φ, λ, h</span></div>
+        <div class="sec-body">
+          <div class="itabs">
+            <button class="itab active" onclick="setG2CMode('dec',this)">Decimal °</button>
+            <button class="itab" onclick="setG2CMode('dms',this)">DMS</button>
+            <button class="itab" onclick="setTab('g2c','file',this)">CSV Import</button>
+            <button class="itab" onclick="setTab('g2c','pts',this)">Batch List <span id="g2c-pbadge"></span></button>
+          </div>
+          <div id="g2c-manual-wrap">
+            <div id="g2c-dec">
+              <div class="field"><label>Point ID</label><input type="text" id="g2c-nm" placeholder="PT-001"></div>
+              <div class="g2">
+                <div class="field"><label>Latitude φ (°)</label><input type="number" id="g2c-lat" placeholder="-1.2921" step="any"></div>
+                <div class="field"><label>Longitude λ (°)</label><input type="number" id="g2c-lon" placeholder="36.8219" step="any"></div>
+              </div>
+              <div class="field"><label>Height h (m)</label><input type="number" id="g2c-h" placeholder="0.000" step="any"></div>
+            </div>
+            <div id="g2c-dms" style="display:none">
+              <div class="field"><label>Point ID</label><input type="text" id="g2c-nm2" placeholder="PT-001"></div>
+              <div class="dms-lbl"><span class="dms-dot" style="background:var(--cyan)"></span>Latitude φ</div>
+              <div class="dms-row">
+                <input type="number" id="g2c-latD" placeholder="D" step="any">
+                <span class="dms-sep">°</span>
+                <input type="number" id="g2c-latM" placeholder="M" step="any">
+                <span class="dms-sep">′</span>
+                <input type="number" id="g2c-latS" placeholder="S.sss" step="any">
+                <span class="dms-sep">″</span>
+                <select class="dms-dir" id="g2c-latDir"><option>N</option><option selected>S</option></select>
+              </div>
+              <div class="dms-lbl"><span class="dms-dot" style="background:var(--amber)"></span>Longitude λ</div>
+              <div class="dms-row">
+                <input type="number" id="g2c-lonD" placeholder="D" step="any">
+                <span class="dms-sep">°</span>
+                <input type="number" id="g2c-lonM" placeholder="M" step="any">
+                <span class="dms-sep">′</span>
+                <input type="number" id="g2c-lonS" placeholder="S.sss" step="any">
+                <span class="dms-sep">″</span>
+                <select class="dms-dir" id="g2c-lonDir"><option selected>E</option><option>W</option></select>
+              </div>
+              <div class="field"><label>Height h (m)</label><input type="number" id="g2c-h2" placeholder="0.000" step="any"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" onclick="addPt_g2c()">+ Add to List</button>
+              <button class="btn btn-go" style="flex:1.4;margin-top:0" onclick="convertSingle_g2c()">▶ Convert</button>
+            </div>
+            <div class="err-box" id="g2c-err"></div>
+          </div>
+          <div id="g2c-file" style="display:none">
+            <div class="csv-fmt">
+              <div class="csv-fmt-hd">Format A — Decimal (4 cols)</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">lat</span><span class="col-pill">lon</span><span class="col-pill">h</span></div>
+                <div>Example: <code>PT-001, -1.2921, 36.8219, 1642</code></div>
+              </div>
+            </div>
+            <div class="csv-fmt" style="margin-top:-2px">
+              <div class="csv-fmt-hd">Format B — DMS (10 cols)</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">latD</span><span class="col-pill">latM</span><span class="col-pill">latS</span><span class="col-pill">latDir</span><span class="col-pill">lonD</span><span class="col-pill">lonM</span><span class="col-pill">lonS</span><span class="col-pill">lonDir</span><span class="col-pill">h</span></div>
+                <div>Example: <code>PT-001, 1,17,31.5,S, 36,49,19.2,E, 1642</code></div>
+              </div>
+            </div>
+            <div class="drop-zone" id="g2c-dz">
+              <input type="file" accept=".csv,.txt" onchange="fileLoad(event,'g2c')">
+              <div class="dz-ico">📂</div>
+              <div class="dz-txt"><strong>Click or drag &amp; drop</strong> a CSV file</div>
+            </div>
+            <div class="file-st" id="g2c-fst"></div>
+            <div class="csv-prev" id="g2c-csvprev">
+              <div class="csv-prev-hd">📊 Preview</div>
+              <div class="csv-prev-cols" id="g2c-prevcols"></div>
+              <div class="csv-prev-rows" id="g2c-prevrows"></div>
+            </div>
+            <div class="err-box" id="g2c-ferr"></div>
+            <button class="btn btn-go" onclick="fileImport('g2c')">↑ Import &amp; Process</button>
+          </div>
+          <div id="g2c-pts" style="display:none">
+            <div class="pt-wrap"><div id="g2c-ptlist"><div class="pt-empty">No points yet.</div></div></div>
+            <div class="batch-act" id="g2c-ptact">
+              <button class="bact-btn" onclick="batchConvert_g2c()">▶ Convert All</button>
+              <button class="bact-btn" onclick="exportCSV('g2c')">↓ Export CSV</button>
+              <button class="bact-btn" style="color:var(--red)" onclick="clearAll('g2c')">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MODULE 3: Bearing & Distance ══ -->
+    <div id="mod-bd" class="module" style="display:none">
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,#a78bfa,#7c3aed)"></div><span class="sec-name">Plane Coordinates — Northing, Easting</span></div>
+        <div class="sec-body">
+          <div class="itabs">
+            <button class="itab active" onclick="setTab('bd','manual',this)">Manual</button>
+            <button class="itab" onclick="setTab('bd','file',this)">CSV Import</button>
+            <button class="itab" onclick="setTab('bd','pts',this)">Batch List <span id="bd-pbadge"></span></button>
+          </div>
+          <div id="bd-manual">
+            <div class="field"><label>Line / Pair Name</label><input type="text" id="bd-nm" placeholder="LINE-001"></div>
+            <div class="pt-div"><div class="ptpill" style="background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.3)">Point 1</div></div>
+            <div class="g2">
+              <div class="field"><label>N1 (m)</label><input type="number" id="bd-N1" placeholder="200000.0" step="any"></div>
+              <div class="field"><label>E1 (m)</label><input type="number" id="bd-E1" placeholder="40000.0" step="any"></div>
+            </div>
+            <div class="pt-div"><div class="ptpill" style="background:rgba(16,185,129,.1);color:var(--green);border:1px solid rgba(16,185,129,.3)">Point 2</div></div>
+            <div class="g2">
+              <div class="field"><label>N2 (m)</label><input type="number" id="bd-N2" placeholder="198000.0" step="any"></div>
+              <div class="field"><label>E2 (m)</label><input type="number" id="bd-E2" placeholder="45000.0" step="any"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" onclick="addPtBD()">+ Add to List</button>
+              <button class="btn btn-go" style="flex:1.4;margin-top:0" onclick="calcBD()">▶ Calculate</button>
+            </div>
+            <div class="err-box" id="bd-err"></div>
+          </div>
+          <div id="bd-file" style="display:none">
+            <div class="csv-fmt"><div class="csv-fmt-hd">CSV Format — 5 Columns</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">N1</span><span class="col-pill">E1</span><span class="col-pill">N2</span><span class="col-pill">E2</span></div>
+                <div>Example: <code>LINE-001, 200000.0, 40000.0, 198000.0, 45000.0</code></div>
+              </div>
+            </div>
+            <div class="drop-zone" id="bd-dz"><input type="file" accept=".csv,.txt" onchange="fileLoad(event,'bd')"><div class="dz-ico">📂</div><div class="dz-txt"><strong>Click or drag &amp; drop</strong></div></div>
+            <div class="file-st" id="bd-fst"></div>
+            <div class="csv-prev" id="bd-csvprev"><div class="csv-prev-hd">📊 Preview</div><div class="csv-prev-cols" id="bd-prevcols"></div><div class="csv-prev-rows" id="bd-prevrows"></div></div>
+            <div class="err-box" id="bd-ferr"></div>
+            <button class="btn btn-go" onclick="fileImport('bd')">↑ Import &amp; Process</button>
+          </div>
+          <div id="bd-pts" style="display:none">
+            <div class="pt-wrap"><div id="bd-ptlist"><div class="pt-empty">No pairs yet.</div></div></div>
+            <div class="batch-act" id="bd-ptact">
+              <button class="bact-btn" onclick="batchCalcBD()">▶ Calculate All</button>
+              <button class="bact-btn" onclick="exportCSV('bd')">↓ Export CSV</button>
+              <button class="bact-btn" style="color:var(--red)" onclick="clearAll('bd')">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MODULE 4: Spherical Excess ══ -->
+    <div id="mod-se" class="module" style="display:none">
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--red),#b91c1c)"></div><span class="sec-name">Spherical Excess &amp; Angle Adjustment</span></div>
+        <div class="sec-body">
+          <div class="itabs">
+            <button class="itab active" onclick="setTab('se','manual',this)">Manual</button>
+            <button class="itab" onclick="setTab('se','file',this)">CSV Import</button>
+            <button class="itab" onclick="setTab('se','pts',this)">Batch List <span id="se-pbadge"></span></button>
+          </div>
+          <div id="se-manual">
+            <div class="field"><label>Triangle Name</label><input type="text" id="se-nm" placeholder="TRI-001"></div>
+            <div class="dms-lbl"><span class="dms-dot" style="background:var(--amber)"></span>Angle A (D° M′ S″)</div>
+            <div class="g3"><div class="field"><label>D°</label><input type="number" id="se-AD" placeholder="60" step="any"></div><div class="field"><label>M′</label><input type="number" id="se-AM" placeholder="22" step="any"></div><div class="field"><label>S″</label><input type="number" id="se-AS" placeholder="30.500" step="any"></div></div>
+            <div class="dms-lbl"><span class="dms-dot" style="background:var(--green)"></span>Angle B</div>
+            <div class="g3"><div class="field"><label>D°</label><input type="number" id="se-BD" placeholder="55" step="any"></div><div class="field"><label>M′</label><input type="number" id="se-BM" placeholder="40" step="any"></div><div class="field"><label>S″</label><input type="number" id="se-BS" placeholder="49.500" step="any"></div></div>
+            <div class="dms-lbl"><span class="dms-dot" style="background:#a78bfa"></span>Angle C</div>
+            <div class="g3"><div class="field"><label>D°</label><input type="number" id="se-CD" placeholder="63" step="any"></div><div class="field"><label>M′</label><input type="number" id="se-CM" placeholder="56" step="any"></div><div class="field"><label>S″</label><input type="number" id="se-CS" placeholder="42.500" step="any"></div></div>
+            <div class="dms-lbl"><span class="dms-dot" style="background:var(--red)"></span>Weights &amp; Parameters</div>
+            <div class="g3"><div class="field"><label>wA</label><input type="number" id="se-wA" placeholder="5" step="any"></div><div class="field"><label>wB</label><input type="number" id="se-wB" placeholder="3" step="any"></div><div class="field"><label>wC</label><input type="number" id="se-wC" placeholder="6" step="any"></div></div>
+            <div class="g2"><div class="field"><label>Side a (m)</label><input type="number" id="se-a" placeholder="37500" step="any"></div><div class="field"><label>Earth Radius R (m)</label><input type="number" id="se-R" placeholder="6267000" step="any"></div></div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" onclick="addPtSE()">+ Add to List</button>
+              <button class="btn btn-go" style="flex:1.4;margin-top:0" onclick="calcSE()">▶ Compute</button>
+            </div>
+            <div class="err-box" id="se-err"></div>
+          </div>
+          <div id="se-file" style="display:none">
+            <div class="csv-fmt"><div class="csv-fmt-hd">CSV — 15 Columns</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">AD</span><span class="col-pill">AM</span><span class="col-pill">AS</span><span class="col-pill">BD</span><span class="col-pill">BM</span><span class="col-pill">BS</span><span class="col-pill">CD</span><span class="col-pill">CM</span><span class="col-pill">CS</span><span class="col-pill">wA</span><span class="col-pill">wB</span><span class="col-pill">wC</span><span class="col-pill">sideA</span><span class="col-pill">R</span></div>
+                <div class="csv-note">⚠ AD/AM/AS = Angle A Degrees/Minutes/Seconds</div>
+              </div>
+            </div>
+            <div class="drop-zone" id="se-dz"><input type="file" accept=".csv,.txt" onchange="fileLoad(event,'se')"><div class="dz-ico">📂</div><div class="dz-txt"><strong>Click or drag &amp; drop</strong></div></div>
+            <div class="file-st" id="se-fst"></div>
+            <div class="csv-prev" id="se-csvprev"><div class="csv-prev-hd">📊 Preview</div><div class="csv-prev-cols" id="se-prevcols"></div><div class="csv-prev-rows" id="se-prevrows"></div></div>
+            <div class="err-box" id="se-ferr"></div>
+            <button class="btn btn-go" onclick="fileImport('se')">↑ Import &amp; Process</button>
+          </div>
+          <div id="se-pts" style="display:none">
+            <div class="pt-wrap"><div id="se-ptlist"><div class="pt-empty">No triangles yet.</div></div></div>
+            <div class="batch-act" id="se-ptact">
+              <button class="bact-btn" onclick="batchCalcSE()">▶ Compute All</button>
+              <button class="bact-btn" onclick="exportCSV('se')">↓ Export CSV</button>
+              <button class="bact-btn" style="color:var(--red)" onclick="clearAll('se')">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MODULE 5: UTM Joints ══ -->
+    <div id="mod-utm" class="module" style="display:none">
+      <div class="sec">
+        <div class="sec-label"><div class="sec-stripe" style="background:linear-gradient(180deg,var(--blue),var(--blue2))"></div><span class="sec-name">UTM Cross-Zone / Cross-Hemisphere Joint</span></div>
+        <div class="sec-body">
+          <div class="itabs">
+            <button class="itab active" onclick="setTab('utm','manual',this)">Manual</button>
+            <button class="itab" onclick="setTab('utm','file',this)">CSV Import</button>
+            <button class="itab" onclick="setTab('utm','pts',this)">Batch List <span id="utm-pbadge"></span></button>
+          </div>
+          <div id="utm-manual">
+            <div class="field"><label>Joint Name</label><input type="text" id="utm-nm" placeholder="JNT-001"></div>
+            <div class="pt-div"><div class="ptpill" style="background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.3)">Point 1</div></div>
+            <div class="g2"><div class="field"><label>N1 (m)</label><input type="number" id="utm-N1" placeholder="9850000" step="any"></div><div class="field"><label>E1 (m)</label><input type="number" id="utm-E1" placeholder="400000" step="any"></div></div>
+            <div class="g2"><div class="field"><label>Zone 1</label><input type="number" id="utm-Z1" placeholder="36" step="1" min="1" max="60"></div><div class="field"><label>Hemisphere 1</label><select id="utm-H1"><option value="S">Southern (S)</option><option value="N">Northern (N)</option></select></div></div>
+            <div class="pt-div"><div class="ptpill" style="background:rgba(16,185,129,.1);color:var(--green);border:1px solid rgba(16,185,129,.3)">Point 2</div></div>
+            <div class="g2"><div class="field"><label>N2 (m)</label><input type="number" id="utm-N2" placeholder="210000" step="any"></div><div class="field"><label>E2 (m)</label><input type="number" id="utm-E2" placeholder="450000" step="any"></div></div>
+            <div class="g2"><div class="field"><label>Zone 2</label><input type="number" id="utm-Z2" placeholder="37" step="1" min="1" max="60"></div><div class="field"><label>Hemisphere 2</label><select id="utm-H2"><option value="N">Northern (N)</option><option value="S">Southern (S)</option></select></div></div>
+            <div class="btn-row">
+              <button class="btn btn-ghost" onclick="addPtUTM()">+ Add to List</button>
+              <button class="btn btn-go" style="flex:1.4;margin-top:0" onclick="calcUTM()">▶ Calculate</button>
+            </div>
+            <div class="err-box" id="utm-err"></div>
+          </div>
+          <div id="utm-file" style="display:none">
+            <div class="csv-fmt"><div class="csv-fmt-hd">CSV — 9 Columns</div>
+              <div class="csv-fmt-bd">
+                <div class="col-pills"><span class="col-pill">name</span><span class="col-pill">N1</span><span class="col-pill">E1</span><span class="col-pill">Zone1</span><span class="col-pill">Hemi1</span><span class="col-pill">N2</span><span class="col-pill">E2</span><span class="col-pill">Zone2</span><span class="col-pill">Hemi2</span></div>
+                <div class="csv-note">⚠ Hemi = N or S</div>
+              </div>
+            </div>
+            <div class="drop-zone" id="utm-dz"><input type="file" accept=".csv,.txt" onchange="fileLoad(event,'utm')"><div class="dz-ico">📂</div><div class="dz-txt"><strong>Click or drag &amp; drop</strong></div></div>
+            <div class="file-st" id="utm-fst"></div>
+            <div class="csv-prev" id="utm-csvprev"><div class="csv-prev-hd">📊 Preview</div><div class="csv-prev-cols" id="utm-prevcols"></div><div class="csv-prev-rows" id="utm-prevrows"></div></div>
+            <div class="err-box" id="utm-ferr"></div>
+            <button class="btn btn-go" onclick="fileImport('utm')">↑ Import &amp; Process</button>
+          </div>
+          <div id="utm-pts" style="display:none">
+            <div class="pt-wrap"><div id="utm-ptlist"><div class="pt-empty">No joints yet.</div></div></div>
+            <div class="batch-act" id="utm-ptact">
+              <button class="bact-btn" onclick="batchCalcUTM()">▶ Calculate All</button>
+              <button class="bact-btn" onclick="exportCSV('utm')">↓ Export CSV</button>
+              <button class="bact-btn" style="color:var(--red)" onclick="clearAll('utm')">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /left-panel -->
+
+  <!-- RIGHT: OUTPUT + MAP -->
+  <div id="right-panel">
+    <div id="output-pane">
+
+      <!-- Welcome state -->
+      <div id="output-welcome">
+        <div class="welcome-icon">🌐</div>
+        <div class="welcome-title">Results appear here</div>
+        <div class="welcome-sub">Fill in coordinates on the left and click Convert or Calculate. Each result opens as a column table in this panel.</div>
+      </div>
+
+      <!-- Results area -->
+      <div id="results-area">
+        <div class="result-header-bar">
+          <div class="result-title" id="result-title">Results</div>
+          <div class="out-acts">
+            <span class="result-meta" id="result-meta"></span>
+            <button class="out-act-btn" id="btn-map-result" onclick="mapResultPts()" style="display:none">🗺 Map Points</button>
+            <button class="out-act-btn" id="btn-export-result" onclick="exportLastCSV()">↓ Export CSV</button>
+            <button class="out-act-btn danger" onclick="clearResults()">✕ Clear</button>
+          </div>
+        </div>
+        <div class="rtable-wrap">
+          <table class="rtable" id="main-rtable">
+            <thead id="rtable-head"></thead>
+            <tbody id="rtable-body"></tbody>
+          </table>
+        </div>
+        <div class="batch-bar" id="result-stats" style="display:none"></div>
+      </div>
+
+    </div><!-- /output-pane -->
+
+    <!-- Map (collapsed by default) -->
+    <div id="map-pane">
+      <div id="map"></div>
+      <div class="map-info" id="mapInfo"><strong>MAP</strong>&nbsp; Plot points here</div>
+    </div>
+  </div><!-- /right-panel -->
+
+</div><!-- /app-wrap -->
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
